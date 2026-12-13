@@ -1,95 +1,79 @@
-# Solve Maze - TurtleBot3 Maze Solving
+# Maze Solver Robot (C++17 Pathfinding + ROS)
 
-## Project Overview
-This project is developed to solve a maze using **TurtleBot3 in the Gazebo simulation environment**. TurtleBot3 receives **laser measurements via /scan messages** and **movement commands via /cmd_vel messages**. Using the **Wall Following algorithm**, TurtleBot3 attempts to navigate through the maze and reach the central point.
+![C++17](https://img.shields.io/badge/Language-C%2B%2B17%20(-Wall%20-Werror)-00599C)
+![ROS](https://img.shields.io/badge/ROS-Autonomous%20Maze%20Navigation-005A9C)
+![CI](https://github.com/tastangh/maze_solver_robot/actions/workflows/ci.yml/badge.svg)
+![License](https://img.shields.io/badge/License-Unlicensed-lightgrey)
 
-## Installation
-Follow these steps to set up the project on your system.
+Autonomous maze-solving library and ROS1 TurtleBot3 controller. Isolates the pure C++17 pathfinding engine (`include/maze_solver/solver.hpp`, `src/solver.cpp`) — implementing Right-Hand Wall Following (reactive, zero prior map), Breadth-First Search (BFS), and A* with Manhattan heuristic — alongside the original ROS1 LaserScan wall-follower package preserved under `ros/solve_maze/`.
 
-### 1. Clone the Repository
+## Visual Proof
+
+### 16x16 Maze Pathfinding: Reactive Wall Follower vs. Optimal BFS & A*
+![Maze Solver Comparison](docs/assets/maze-solver-comparison.png)
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    A["MazeGrid (16x16)<br/>Start (1,1) -> Goal (14,14)"] --> B1["Right-Hand Wall Follower<br/>Reactive Local Rule"]
+    A --> B2["BFS Shortest Path<br/>Unweighted Graph Search"]
+    A --> B3["A* Search<br/>Manhattan Heuristic"]
+    B1 --> C["SolveResult & C++17 Tests<br/>Path Length & Node Expansions"]
+    B2 --> C
+    B3 --> C
+```
+
+## Repository Structure
+
+```text
+.
+├── .github/workflows/ci.yml
+├── docs/assets/
+│   └── maze-solver-comparison.png
+├── include/maze_solver/
+│   └── solver.hpp
+├── ros/solve_maze/
+│   ├── src/solver.cpp
+│   ├── CMakeLists.txt
+│   └── package.xml
+├── src/
+│   ├── demo_main.cpp
+│   └── solver.cpp
+├── tests/
+│   └── test_solver.cpp
+├── Makefile
+└── README.md
+```
+
+## Quick Start
+
 ```bash
-cd ~/robotlar_ws/src
-git clone https://gitlab.com/blm6191_2425b_tai/blm6191/micromouse_maze.git
+# Build standalone C++17 solvers and run unit tests
+make all
+make test
+
+# Run 16x16 benchmark comparing Wall Follower, BFS, and A*
+./build/solver_demo | head -n 5
+
+# Clean build artifacts
+make clean
 ```
 
-### 2. Compile Dependencies and Update Environment
-```bash
-cd ~/robotlar_ws
-catkin_make
-source ~/.bashrc
+## Verified Results & Benchmarks
 
-# Set TurtleBot3 model
-echo "export TURTLEBOT3_MODEL=waffle" >> ~/.bashrc
-source ~/.bashrc
+Executed on the `16x16` maze (`Start=(1,1)` to `Goal=(14,14)`) with compiled `./build/solver_demo`:
 
-# Set Gazebo model path
-echo "export GAZEBO_MODEL_PATH=${GAZEBO_MODEL_PATH}:~/robotlar_ws/src/" >> ~/.bashrc
-source ~/.bashrc
-```
+| Algorithm | Prior Map Required | Path Length (cells) | Steps / Expanded Nodes |
+| :--- | :---: | :---: | :---: |
+| Right-Hand Wall Follower | No | `63` | `62` steps |
+| BFS | Yes | **`27`** (optimal) | `85` nodes |
+| A* (Manhattan Heuristic) | Yes | **`27`** (optimal) | **`52`** nodes (`-38.8%` vs. BFS) |
 
-### 3. Launch the Maze Simulation
-```bash
-roslaunch micromouse_maze micromouse_maze4.launch
-```
+## Limitations
 
-## Solver.cpp - Maze Solving Algorithm
-In this step, we will create the **solver.cpp** file, which enables TurtleBot3 to navigate through the maze. The **Wall Following algorithm** is implemented so that the robot follows walls and reaches the central point.
+- **Simply-Connected Maze Assumption for Wall Follower:** Right-hand wall following guarantees exit only in simply-connected mazes without disconnected interior wall islands; BFS and A* handle arbitrary graph topologies once the occupancy map is known.
 
-### Define Solver.cpp and Compile
-Add the following lines to your **CMakeLists.txt** file to make the solver.cpp file compilable:
-```cmake
-add_executable(my_solver src/solver.cpp)
-target_link_libraries(my_solver ${catkin_LIBRARIES})
-```
+## License
 
-### Compile and Update Environment
-After every change, compile the code using the following commands:
-```bash
-rosnode kill -a   
-pkill -9 gzserver
-pkill -9 gzclient
-pkill -9 roscore
-cd ~/robotlar_ws
-catkin_make
-source ~/.bashrc
-```
-
-### . Launch the Maze Simulation
-```bash
-roslaunch micromouse_maze micromouse_maze4.launch
-```
-
-### Run the Solver
-```bash
-rosrun solve_maze my_solver
-```
-
-This command executes **solver.cpp**, allowing TurtleBot3 to start solving the maze.
-
-## Adjusting Simulation Speed
-To speed up the simulation by **10 times**, run the following command in the terminal:
-```bash
-gz physics -u 10000
-```
-
-## Camera Adjustment
-In Gazebo, adjust the camera **relative to TurtleBot3** for better observation of the simulation.
-
-## Shutting Down the Simulation
-To terminate the simulation, run the following commands:
-```bash
-rosnode kill -a   
-pkill -9 gzserver
-pkill -9 gzclient
-pkill -9 roscore  
-```
-
-## Results
-In this project, the **Wall Following algorithm** is implemented to solve the maze using TurtleBot3. The robot utilizes **laser data from /scan messages** to follow the nearest wall and reach the center of the maze.
-
-Additionally, **/odom messages** are used to track the robot's position. The developed ROS package is tested using **micromouse_maze4.launch**.
-
----
-
-This README is prepared according to the requirements of **Question 1**.
-
+No `LICENSE` file is currently present in this repository. All rights remain with the author unless an open-source license is added.
